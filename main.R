@@ -1,0 +1,17 @@
+rm(list = ls())
+
+dir.create("data_processed", showWarnings = FALSE, recursive = TRUE)
+dir.create(file.path("outputs", "figures"), showWarnings = FALSE, recursive = TRUE)
+dir.create(file.path("outputs", "tables"), showWarnings = FALSE, recursive = TRUE)
+dir.create(file.path("outputs", "maps"), showWarnings = FALSE, recursive = TRUE)
+
+source(file.path("src", "01_read_and_clean_crime.R"))
+source(file.path("src", "02_eda_time.R"))
+source(file.path("src", "03_eda_space.R"))
+source(file.path("src", "04_kde_hotspots.R"))
+source(file.path("src", "05_build_weekly_panel.R"))
+source(file.path("src", "05a_moran_autocorr.R"))
+source(file.path("src", "06_feature_engineering.R"))
+source(file.path("src", "07_model_baseline.R"))
+source(file.path("src", "08_model_rf.R"))
+source(file.path("src", "09_compare_models.R"))
