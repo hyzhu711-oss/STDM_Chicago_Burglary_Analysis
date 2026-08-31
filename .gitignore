@@ -1,0 +1,16 @@
+.Rhistory
+.RData
+.Ruserdata
+.Rproj.user/
+.Renviron
+
+# Generated model objects and local caches
+outputs/*.rds
+data_processed/*.rds
+*.Rproj
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

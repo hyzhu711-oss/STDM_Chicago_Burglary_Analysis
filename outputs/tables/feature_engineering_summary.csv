@@ -2,4 +2,5 @@ metric,value
 n_rows,24024
 n_community_areas,77
 n_weeks,312
-complete_for_baseline_model,23408
+complete_for_linear_model,23408
+complete_for_spatiotemporal_model,20020

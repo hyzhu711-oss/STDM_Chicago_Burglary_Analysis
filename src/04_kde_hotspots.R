@@ -5,114 +5,111 @@ library(MASS)
 library(janitor)
 library(ggplot2)
 
-# ========= 1. Read Data =========
+source(file.path("src", "utils_spatial.R"))
+
+analysis_crs <- 26916
+
 crime_clean <- readRDS(file.path("data_processed", "crime_clean.rds"))
+crime_sf <- st_as_sf(
+  crime_clean,
+  coords = c("longitude", "latitude"),
+  crs = 4326,
+  remove = FALSE
+)
 
-# ========= 2. Read Chicago Outer Boundary =========
 boundary_path <- file.path("data_raw", "chicago_community_areas.geojson")
-
 if (!file.exists(boundary_path)) {
-  stop("Boundary file not found: data_raw/chicago_community_areas.geojson")
+  stop("Boundary file not found: ", boundary_path)
 }
 
 community_sf <- st_read(boundary_path, quiet = TRUE) %>%
-  janitor::clean_names() %>%
-  st_transform(4326)
+  clean_names() %>%
+  st_make_valid() %>%
+  st_transform(analysis_crs)
+city_outline <- community_sf %>% st_union() %>% st_as_sf()
 
-city_outline <- st_union(community_sf) %>%
-  st_as_sf()
-
-bbox <- st_bbox(city_outline)
-
-# ========= 3. Remove missing coordinates =========
-crime_kde <- crime_clean %>%
-  filter(!is.na(longitude), !is.na(latitude))
-
-# ========= 4. Calculate 2D KDE =========
-kde_res <- MASS::kde2d(
-  x = crime_kde$longitude,
-  y = crime_kde$latitude,
-  n = 250,
-  h = c(0.01, 0.01)
+kde_result <- build_masked_kde_grid(
+  points_sf = crime_sf,
+  city_polygon = city_outline,
+  grid_n = 250L
 )
 
-# ========= 5. Convert to long format =========
-kde_df <- expand.grid(
-  longitude = kde_res$x,
-  latitude = kde_res$y
-) %>%
-  mutate(density = as.vector(kde_res$z))
+kde_grid_sf <- kde_result$grid %>%
+  mutate(
+    hotspot_percentile = percent_rank(intensity_per_km2),
+    is_top_1pct = hotspot_percentile >= 0.99
+  )
+kde_df <- kde_grid_sf %>% st_drop_geometry()
+top_hotspots <- kde_df %>%
+  filter(is_top_1pct) %>%
+  arrange(desc(intensity_per_km2))
 
-# ========= 6. Generate hotspot threshold table =========
 hotspot_summary <- tibble(
   metric = c(
-    "max_density",
-    "mean_density",
-    "p90_density",
-    "p95_density",
-    "p99_density"
+    "projected_crs_epsg",
+    "n_incidents",
+    "grid_cells_inside_city",
+    "cell_width_m",
+    "cell_height_m",
+    "bandwidth_x_m",
+    "bandwidth_y_m",
+    "max_intensity_per_km2",
+    "p95_intensity_per_km2",
+    "p99_intensity_per_km2"
   ),
   value = c(
-    max(kde_df$density, na.rm = TRUE),
-    mean(kde_df$density, na.rm = TRUE),
-    quantile(kde_df$density, 0.90, na.rm = TRUE),
-    quantile(kde_df$density, 0.95, na.rm = TRUE),
-    quantile(kde_df$density, 0.99, na.rm = TRUE)
+    analysis_crs,
+    kde_result$n_points,
+    nrow(kde_df),
+    kde_result$cell_width_m,
+    kde_result$cell_height_m,
+    kde_result$bandwidth[1],
+    kde_result$bandwidth[2],
+    max(kde_df$intensity_per_km2, na.rm = TRUE),
+    quantile(kde_df$intensity_per_km2, 0.95, na.rm = TRUE),
+    quantile(kde_df$intensity_per_km2, 0.99, na.rm = TRUE)
   )
 )
 
-write_csv(
-  hotspot_summary,
-  file.path("outputs", "tables", "kde_hotspot_summary.csv")
-)
+write_csv(hotspot_summary, file.path("outputs", "tables", "kde_hotspot_summary.csv"))
+write_csv(top_hotspots, file.path("outputs", "tables", "kde_top1pct_cells.csv"))
 
-# ========= 7. Extract top hotspot grid cells (top 1%) =========
-p99_cut <- quantile(kde_df$density, 0.99, na.rm = TRUE)
+cell_width <- kde_result$cell_width_m
+cell_height <- kde_result$cell_height_m
 
-top_hotspots <- kde_df %>%
-  filter(density >= p99_cut) %>%
-  arrange(desc(density))
-
-write_csv(
-  top_hotspots,
-  file.path("outputs", "tables", "kde_top1pct_cells.csv")
-)
-
-# ========= 8. KDE Heatmap (with Chicago Outer Boundary) =========
 p_kde <- ggplot() +
-  geom_raster(
+  geom_tile(
     data = kde_df,
-    aes(x = longitude, y = latitude, fill = density)
+    aes(x = x, y = y, fill = intensity_per_km2),
+    width = cell_width,
+    height = cell_height
   ) +
-  geom_sf(
-    data = city_outline,
-    fill = NA,
-    color = "white",
-    linewidth = 0.35,
-    inherit.aes = FALSE
-  ) +
-  coord_sf(
-    xlim = c(bbox["xmin"], bbox["xmax"]),
-    ylim = c(bbox["ymin"], bbox["ymax"]),
-    expand = FALSE
-  ) +
+  geom_sf(data = city_outline, fill = NA, color = "white", linewidth = 0.35) +
   scale_fill_viridis_c(option = "C") +
+  coord_sf(expand = FALSE) +
   labs(
-    title = "Kernel Density Estimation of Burglary Incidents",
+    title = "Chicago Burglary KDE in a Metric CRS",
+    subtitle = sprintf(
+      "Normal-reference bandwidth: %.0f m east-west, %.0f m north-south",
+      kde_result$bandwidth[1], kde_result$bandwidth[2]
+    ),
     x = "Longitude",
     y = "Latitude",
-    fill = "Density"
+    fill = "Estimated\nincidents / km2"
   ) +
   theme_minimal()
 
 ggsave(
-  filename = file.path("outputs", "maps", "kde_burglary_density.png"),
-  plot = p_kde, width = 8, height = 8, dpi = 300
+  file.path("outputs", "maps", "kde_burglary_density.png"),
+  p_kde, width = 8, height = 8, dpi = 300
 )
 
-# ========= 9. KDE Hotspots with Contours (with Chicago Outer Boundary) =========
-p_kde_contour <- ggplot(kde_df, aes(x = longitude, y = latitude, z = density)) +
-  geom_raster(aes(fill = density)) +
+p_kde_contour <- ggplot(kde_df, aes(x = x, y = y, z = intensity_per_km2)) +
+  geom_tile(
+    aes(fill = intensity_per_km2),
+    width = cell_width,
+    height = cell_height
+  ) +
   geom_contour(color = "white", bins = 8, linewidth = 0.25) +
   geom_sf(
     data = city_outline,
@@ -121,69 +118,53 @@ p_kde_contour <- ggplot(kde_df, aes(x = longitude, y = latitude, z = density)) +
     linewidth = 0.35,
     inherit.aes = FALSE
   ) +
-  coord_sf(
-    xlim = c(bbox["xmin"], bbox["xmax"]),
-    ylim = c(bbox["ymin"], bbox["ymax"]),
-    expand = FALSE
-  ) +
   scale_fill_viridis_c(option = "C") +
+  coord_sf(expand = FALSE) +
   labs(
-    title = "Burglary Hotspots with KDE Contours",
+    title = "Boundary-Masked Burglary KDE with Contours",
     x = "Longitude",
     y = "Latitude",
-    fill = "Density"
+    fill = "Estimated\nincidents / km2"
   ) +
   theme_minimal()
 
 ggsave(
-  filename = file.path("outputs", "maps", "kde_burglary_contours.png"),
-  plot = p_kde_contour, width = 8, height = 8, dpi = 300
+  file.path("outputs", "maps", "kde_burglary_contours.png"),
+  p_kde_contour, width = 8, height = 8, dpi = 300
 )
 
-# ========= 10. Top Hotspot Cells Scatter Plot (with Chicago Outer Boundary) =========
 p_hotspot_cells <- ggplot() +
-  geom_raster(
+  geom_tile(
     data = kde_df,
-    aes(x = longitude, y = latitude, fill = density),
-    alpha = 0.85
+    aes(x = x, y = y, fill = intensity_per_km2),
+    width = cell_width,
+    height = cell_height
   ) +
-  geom_point(
+  geom_tile(
     data = top_hotspots,
-    aes(x = longitude, y = latitude),
-    color = "red",
-    size = 0.4,
-    alpha = 0.6
-  ) +
-  geom_sf(
-    data = city_outline,
+    aes(x = x, y = y),
+    width = cell_width,
+    height = cell_height,
     fill = NA,
-    color = "white",
-    linewidth = 0.35,
-    inherit.aes = FALSE
+    color = "#ff3b30",
+    linewidth = 0.25
   ) +
-  coord_sf(
-    xlim = c(bbox["xmin"], bbox["xmax"]),
-    ylim = c(bbox["ymin"], bbox["ymax"]),
-    expand = FALSE
-  ) +
+  geom_sf(data = city_outline, fill = NA, color = "white", linewidth = 0.35) +
   scale_fill_viridis_c(option = "C") +
+  coord_sf(expand = FALSE) +
   labs(
-    title = "Top 1% KDE Hotspot Cells",
+    title = "Top 1% Historical Burglary Hotspot Cells",
+    subtitle = "KDE cells are restricted to the Chicago boundary",
     x = "Longitude",
     y = "Latitude",
-    fill = "Density"
+    fill = "Estimated\nincidents / km2"
   ) +
   theme_minimal()
 
 ggsave(
-  filename = file.path("outputs", "maps", "kde_top1pct_hotspots.png"),
-  plot = p_hotspot_cells, width = 8, height = 8, dpi = 300
+  file.path("outputs", "maps", "kde_top1pct_hotspots.png"),
+  p_hotspot_cells, width = 8, height = 8, dpi = 300
 )
 
-cat("\nKDE hotspot analysis complete.\n")
-cat("Newly saved files:\n")
-cat("- outputs/tables/kde_hotspot_summary.csv\n")
-cat("- outputs/tables/kde_top1pct_cells.csv\n")
-cat("- outputs/maps/kde_burglary_density.png\n")
-cat("- outputs/maps/kde_burglary_contours.png\n")
-cat("- outputs/maps/kde_top1pct_hotspots.png\n")
+cat("\nMetric, boundary-masked KDE analysis complete.\n")
+cat("Bandwidths (m): ", paste(round(kde_result$bandwidth), collapse = ", "), "\n")

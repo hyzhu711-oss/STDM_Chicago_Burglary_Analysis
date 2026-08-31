@@ -1,4 +1,13 @@
-metric,value
-RMSE,1.9406281919331505
-MAE,1.315527240964914
-sMAPE,0.8648749455724147
+model,metric,value
+Linear_Spatiotemporal,RMSE,1.8605767410477045
+Linear_Spatiotemporal,MAE,1.2995410084316854
+Linear_Spatiotemporal,sMAPE,0.8540325848127102
+Linear_Spatiotemporal,Poisson_Deviance,1.3935356322091674
+Naive_Last_Week,RMSE,2.4454840332463315
+Naive_Last_Week,MAE,1.6768525592055004
+Naive_Last_Week,sMAPE,0.8810444087372215
+Naive_Last_Week,Poisson_Deviance,8.459430331793905
+Seasonal_Naive,RMSE,2.4480858895341657
+Seasonal_Naive,MAE,1.6809269162210339
+Seasonal_Naive,sMAPE,0.8970757106355949
+Seasonal_Naive,Poisson_Deviance,10.34577383929039

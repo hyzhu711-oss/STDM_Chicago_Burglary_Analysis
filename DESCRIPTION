@@ -1,0 +1,24 @@
+Package: chicagoBurglaryAnalysis
+Type: Project
+Title: Spatio-Temporal Analysis and Forecasting of Chicago Burglary
+Version: 0.2.0
+Authors@R: person("Hongyu", "Zhu", role = c("aut", "cre"), email = "Hongyu200307@163.com")
+Description: A reproducible R workflow for prospective burglary hotspot
+    validation, community-week count forecasting, rolling-origin evaluation,
+    and spatial residual diagnostics using Chicago open crime data.
+Encoding: UTF-8
+Depends: R (>= 4.3.0)
+Imports:
+    dplyr,
+    ggplot2,
+    janitor,
+    lubridate,
+    MASS,
+    purrr,
+    ranger,
+    readr,
+    sf,
+    spdep,
+    tibble,
+    tidyr,
+    tidyverse

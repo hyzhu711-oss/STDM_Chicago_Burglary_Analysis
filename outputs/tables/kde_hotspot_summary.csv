@@ -1,6 +1,11 @@
 metric,value
-max_density,134.06826481238608
-mean_density,6.891557433911015
-p90_density,23.25132516638035
-p95_density,31.921870551091914
-p99_density,52.78430871444156
+projected_crs_epsg,26916
+n_incidents,48351
+grid_cells_inside_city,25659
+cell_width_m,137.60743565337188
+cell_height_m,169.12135740967997
+bandwidth_x_m,839.3232795619566
+bandwidth_y_m,1793.6665783715803
+max_intensity_per_km2,575.7397526009134
+p95_intensity_per_km2,212.029646200365
+p99_intensity_per_km2,318.2407774198642

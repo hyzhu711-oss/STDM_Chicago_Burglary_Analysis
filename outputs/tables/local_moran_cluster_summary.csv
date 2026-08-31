@@ -1,0 +1,11 @@
+significance_rule,cluster,n_community_areas
+Permutation p < 0.05,HH,7
+Permutation p < 0.05,HL,0
+Permutation p < 0.05,LH,0
+Permutation p < 0.05,LL,6
+Permutation p < 0.05,Non-sig,64
+BH-FDR q < 0.05,HH,0
+BH-FDR q < 0.05,HL,0
+BH-FDR q < 0.05,LH,0
+BH-FDR q < 0.05,LL,0
+BH-FDR q < 0.05,Non-sig,77

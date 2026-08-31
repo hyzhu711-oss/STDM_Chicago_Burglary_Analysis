@@ -1,0 +1,6 @@
+model,residual_moran_i,permutation_p_value,n_permutations
+Linear_Spatiotemporal,0.09598905125681692,0.0646,9999
+Naive_Last_Week,-0.013049017068807582,0.4793,9999
+Negative_Binomial,0.09609980171289788,0.0659,9999
+Random_Forest,-0.15811866985841586,0.986,9999
+Seasonal_Naive,0.08601391351369794,0.0839,9999

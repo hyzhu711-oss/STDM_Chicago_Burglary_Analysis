@@ -1,0 +1,5 @@
+model,metric,value
+Negative_Binomial,RMSE,1.8996764850516765
+Negative_Binomial,MAE,1.3102113392190062
+Negative_Binomial,sMAPE,0.8758323271064585
+Negative_Binomial,Poisson_Deviance,1.3821675669893925
