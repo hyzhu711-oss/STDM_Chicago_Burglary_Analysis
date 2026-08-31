@@ -1,5 +1,8 @@
 # Chicago Burglary: Spatio-Temporal Risk Analysis and Forecasting
 
+[![English](https://img.shields.io/badge/Language-English-2563eb)](README.md)
+[![简体中文](https://img.shields.io/badge/语言-简体中文-dc2626)](README.zh-CN.md)
+
 [![R pipeline](https://github.com/hyzhu711-oss/STDM_Chicago_Burglary_Analysis/actions/workflows/r-pipeline.yml/badge.svg)](https://github.com/hyzhu711-oss/STDM_Chicago_Burglary_Analysis/actions/workflows/r-pipeline.yml)
 
 An end-to-end R project that turns 48,351 geocoded burglary incidents into a
